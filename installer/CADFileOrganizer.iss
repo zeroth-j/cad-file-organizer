@@ -1,6 +1,6 @@
 ﻿; CAD · CAM · CAE 파일 정리기 - Windows 11 Inno Setup 6 Script
 #define MyAppName "CAD · CAM · CAE 파일 정리기"
-#define MyAppVersion "1.3.1"
+#define MyAppVersion "1.3.2"
 #define MyAppPublisher "Programmed by ㅈㅅㅇ"
 #define MyAppURL "https://github.com/zeroth-j/cad-file-organizer"
 #define MyAppExeName "CADFileOrganizer.exe"
@@ -30,7 +30,7 @@ SolidCompression=yes
 WizardStyle=modern
 CloseApplications=yes
 RestartApplications=no
-VersionInfoVersion=1.3.1.0
+VersionInfoVersion=1.3.2.0
 VersionInfoProductName={#MyAppName}
 VersionInfoProductVersion={#MyAppVersion}
 VersionInfoDescription={#MyAppName} 설치 프로그램

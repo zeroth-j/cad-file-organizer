@@ -389,11 +389,32 @@
     });
   }
 
+  function syncQuickUndoFromList(list) {
+    const latest = Array.isArray(list) ? list.find((m) => m && !m.undone) : null;
+    latestUndoRunId = latest ? latest.runId : null;
+    const btn = $("btnQuickUndo");
+    if (!btn) return;
+    btn.disabled = !latestUndoRunId;
+    btn.title = latestUndoRunId
+      ? `직전 정리 작업(${latestUndoRunId})을 원래 위치로 복원`
+      : "복원할 직전 정리 작업이 없습니다.";
+  }
+
+  async function refreshQuickUndoState() {
+    try {
+      const list = await api("/api/history");
+      syncQuickUndoFromList(list);
+    } catch (_) {
+      syncQuickUndoFromList([]);
+    }
+  }
+
   async function loadHistory() {
     const listBox = $("historyList");
     listBox.innerHTML = `<div class="hint">실행 기록을 불러오는 중...</div>`;
     try {
       const list = await api("/api/history");
+      syncQuickUndoFromList(list);
       if (!list.length) {
         listBox.innerHTML = `<div class="empty-row" style="padding:36px;text-align:center;color:#64748b;">아직 실행된 정리 기록이 없습니다.</div>`;
         return;
@@ -747,6 +768,30 @@
     }
   });
 
+  $("btnQuickUndo").addEventListener("click", () => {
+    if (!latestUndoRunId) return;
+    const runId = latestUndoRunId;
+    openConfirmModal(
+      "직전 작업 원상 복구",
+      `<p>가장 최근 실행한 <strong>${escapeHtml(runId)}</strong> 작업으로 이동하거나 안전 보관함으로 옮긴 파일을 원래 위치로 복원합니다.</p>
+       <div class="modal-safe">※ 영구 삭제된 파일은 복원할 수 없습니다.</div>`,
+      async () => {
+        try {
+          const res = await api("/api/undo", {
+            method: "POST",
+            body: JSON.stringify({ runId }),
+          });
+          showToast(`원상 복구 완료: ${res.restoredCount}건 복원, 복사본 ${res.removedCopies}건 제거`, "success");
+          $("statusText").innerHTML = `원상 복구 완료 (${escapeHtml(runId)}): <strong>${res.restoredCount}건</strong> 복원됨`;
+          await refreshQuickUndoState();
+          if (activeTab === "history") loadHistory();
+        } catch (err) {
+          showToast(err.message, "error");
+        }
+      }
+    );
+  });
+
   $("btnScan").addEventListener("click", doScan);
   $("btnExecute").addEventListener("click", requestExecute);
   $("searchInput").addEventListener("input", renderTable);
@@ -789,6 +834,7 @@
       const cfg = await api("/api/config");
       applyConfigToUI(cfg);
       lastSavedBounds = getWindowBounds();
+      refreshQuickUndoState();
       sendHeartbeat();
       setInterval(() => saveWindowBounds(false), 1000);
       setInterval(sendHeartbeat, 2000);
