@@ -1,0 +1,28 @@
+{
+  "RT_GROUP_ICON": {
+    "APP": {
+      "0000": "../app.ico"
+    }
+  },
+  "RT_VERSION": {
+    "#1": {
+      "0412": {
+        "fixed": {
+          "file_version": "1.3.1.0",
+          "product_version": "1.3.1.0"
+        },
+        "info": {
+          "0412": {
+            "CompanyName": "Programmed by ㅈㅅㅇ",
+            "FileDescription": "CAD CAM CAE File Organizer",
+            "FileVersion": "1.3.1.0",
+            "InternalName": "CADFileOrganizer",
+            "OriginalFilename": "CADFileOrganizer.exe",
+            "ProductName": "CAD CAM CAE File Organizer",
+            "ProductVersion": "1.3.1.0"
+          }
+        }
+      }
+    }
+  }
+}
