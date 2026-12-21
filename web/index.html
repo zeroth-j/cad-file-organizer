@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>CAD · CAM · CAE 파일 정리기 v1.1.0 — Programmed by ㅈㅅㅇ</title>
+  <title>CAD · CAM · CAE 파일 정리기 v1.2.0 — Programmed by ㅈㅅㅇ</title>
   <link rel="icon" type="image/x-icon" href="favicon.ico" />
   <link rel="icon" type="image/png" href="icon.png" />
   <link rel="stylesheet" href="style.css" />
@@ -24,7 +24,7 @@
       <button id="btnSaveConfig" class="btn btn-secondary">설정 저장</button>
       <button id="btnShutdown" class="btn btn-ghost" title="프로그램 종료">종료</button>
       <div class="topbar-meta" aria-label="제작자 및 버전 정보">
-        <span class="version-badge">v1.1.0</span>
+        <span class="version-badge">v1.2.0</span>
         <span class="credit-text">Programmed by ㅈㅅㅇ</span>
       </div>
     </div>
@@ -173,6 +173,9 @@
           <span id="statusText">원본 폴더를 선택하고 <strong>미리보기 스캔</strong>을 눌러주세요.</span>
         </div>
         <div class="action-buttons">
+          <button id="btnQuickUndo" class="btn btn-secondary" disabled title="가장 최근 정리 작업을 원래 위치로 복원">
+            직전 작업 원상 복구
+          </button>
           <button id="btnScan" class="btn btn-primary">
             <span class="btn-label">미리보기 스캔</span>
           </button>

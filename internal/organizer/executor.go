@@ -250,6 +250,17 @@ func UndoRun(runID string) (*UndoResult, error) {
 		}
 	}
 
+	// Clean up empty folders created by the run in targetDir and quarantineDir
+	if m.TargetDir != "" {
+		_ = removeEmptyDirs(m.TargetDir, "")
+	}
+	if m.QuarantineDir != "" {
+		runQ := filepath.Join(m.QuarantineDir, runID)
+		_ = removeEmptyDirs(runQ, "")
+		_ = os.Remove(runQ)
+		_ = os.Remove(m.QuarantineDir)
+	}
+
 	m.Undone = true
 	_ = saveManifest(&m)
 	return res, nil

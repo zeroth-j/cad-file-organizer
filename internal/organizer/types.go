@@ -12,11 +12,21 @@ type VendorRule struct {
 // Valid values: "vendor", "date", "category", "extension", "source_folder".
 type RuleKey string
 
+// WindowBounds stores the last known app window position and size in screen pixels.
+type WindowBounds struct {
+	X      int  `json:"x"`
+	Y      int  `json:"y"`
+	Width  int  `json:"width"`
+	Height int  `json:"height"`
+	Saved  bool `json:"saved"`
+}
+
 // Config holds user-editable organizing preferences, persisted to config.json.
 type Config struct {
-	SourceDir       string       `json:"sourceDir"`
-	TargetDir       string       `json:"targetDir"`
-	Mode            string       `json:"mode"`            // "move" or "copy"
+	SourceDir       string        `json:"sourceDir"`
+	TargetDir       string        `json:"targetDir"`
+	Mode            string        `json:"mode"`            // "move" or "copy"
+	Window          *WindowBounds `json:"window,omitempty"`
 	RuleOrder       []RuleKey    `json:"ruleOrder"`       // ordered active levels
 	DateSource      string       `json:"dateSource"`      // "filename_or_mod", "modified", "created"
 	DateFormat      string       `json:"dateFormat"`      // "YYYY", "YYYY-MM", "YYYY/MM", "YYYY-MM-DD"

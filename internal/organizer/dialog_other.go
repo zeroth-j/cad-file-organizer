@@ -18,6 +18,6 @@ func OpenFolder(path string) error {
 }
 
 // OpenAppWindow attempts xdg-open on Linux.
-func OpenAppWindow(url string) error {
+func OpenAppWindow(url string, _ *WindowBounds) error {
 	return exec.Command("xdg-open", url).Start()
 }

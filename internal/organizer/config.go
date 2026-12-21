@@ -75,8 +75,29 @@ func LoadConfig() Config {
 	return cfg
 }
 
-// SaveConfig writes cfg to config.json.
+// SaveConfig writes cfg to config.json, preserving existing window bounds if omitted.
 func SaveConfig(cfg Config) error {
+	if cfg.Window == nil {
+		prev := LoadConfig()
+		if prev.Window != nil {
+			cfg.Window = prev.Window
+		}
+	}
+	data, err := json.MarshalIndent(cfg, "", "  ")
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(ConfigPath(), data, 0o644)
+}
+
+// SaveWindowBounds updates only the saved window position and size in config.json.
+func SaveWindowBounds(wb WindowBounds) error {
+	if wb.Width < 400 || wb.Height < 300 {
+		return nil
+	}
+	wb.Saved = true
+	cfg := LoadConfig()
+	cfg.Window = &wb
 	data, err := json.MarshalIndent(cfg, "", "  ")
 	if err != nil {
 		return err

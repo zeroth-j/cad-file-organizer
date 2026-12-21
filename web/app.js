@@ -13,6 +13,8 @@
   let activeTab = "all";
   let confirmCallback = null;
   let toastTimer = null;
+  let latestUndoRunId = null;
+  let lastWindowSig = "";
 
   const $ = (id) => document.getElementById(id);
 
@@ -550,9 +552,10 @@
             }),
           });
           showToast(`정리 완료! 성공 ${manifest.successCount}건 / 실패 ${manifest.failCount}건`, "success");
-          $("statusText").innerHTML = `정리 완료 (${manifest.runId}): 성공 <strong>${manifest.successCount}건</strong>, 실패 ${manifest.failCount}건`;
+          $("statusText").innerHTML = `정리 완료 (${manifest.runId}): 성공 <strong>${manifest.successCount}건</strong>, 실패 ${manifest.failCount}건 · 우측 <strong>직전 작업 원상 복구</strong>로 되돌릴 수 있습니다.`;
           scanResult = null;
           updateKPIs();
+          refreshQuickUndoState();
           switchTab("history");
         } catch (err) {
           showToast(err.message, "error");

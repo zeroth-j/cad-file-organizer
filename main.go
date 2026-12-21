@@ -183,6 +183,23 @@ func main() {
 		writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 	})
 
+	mux.HandleFunc("/api/window-state", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			writeJSON(w, http.StatusMethodNotAllowed, map[string]string{"error": "Method not allowed"})
+			return
+		}
+		var wb organizer.WindowBounds
+		if err := json.NewDecoder(r.Body).Decode(&wb); err != nil {
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
+			return
+		}
+		if err := organizer.SaveWindowBounds(wb); err != nil {
+			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+	})
+
 	mux.HandleFunc("/api/shutdown", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 		go func() {
@@ -205,9 +222,10 @@ func main() {
 	fmt.Printf("CAD/CAM/CAE 파일 정리 도구 실행 중: %s\n", url)
 
 	if !*noBrowser {
+		cfg := organizer.LoadConfig()
 		go func() {
 			time.Sleep(250 * time.Millisecond)
-			_ = organizer.OpenAppWindow(url)
+			_ = organizer.OpenAppWindow(url, cfg.Window)
 		}()
 	}
 
