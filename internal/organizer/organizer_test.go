@@ -182,3 +182,64 @@ func TestVendorFromTopSubdirPriority(t *testing.T) {
 		}
 	}
 }
+
+func TestUnclassifiedIconAndEmptyDirCleanup(t *testing.T) {
+	tmp := t.TempDir()
+	src := filepath.Join(tmp, "src")
+	dst := filepath.Join(tmp, "dst")
+	ts := time.Date(2026, 12, 1, 10, 0, 0, 0, time.Local)
+
+	writeFile(t, filepath.Join(src, "unknown_part.step"), "DATA-123", ts)
+	// Pre-create an empty stale folder inside dst to verify TargetDir cleanup.
+	staleDir := filepath.Join(dst, "미분류_업체", "2024-02", "CAD")
+	if err := os.MkdirAll(staleDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	cfg := DefaultConfig()
+	cfg.SourceDir = src
+	cfg.TargetDir = dst
+	cfg.RuleOrder = []RuleKey{"vendor", "date", "category"}
+	res, err := Scan(cfg)
+	if err != nil {
+		t.Fatalf("Scan failed: %v", err)
+	}
+
+	manifest, err := Execute(ExecuteRequest{
+		Mode:          "move",
+		DupeAction:    "quarantine",
+		DummyAction:   "quarantine",
+		Conflict:      "rename",
+		CleanEmptyDir: true,
+		SourceDir:     src,
+		TargetDir:     dst,
+		UnknownVendor: cfg.UnknownVendor,
+		Items:         res.Items,
+	})
+	if err != nil {
+		t.Fatalf("Execute failed: %v", err)
+	}
+	defer func() { _ = os.Remove(filepath.Join(HistoryDir(), manifest.RunID+".json")) }()
+
+	// Empty stale folder in targetDir must be removed.
+	if _, err := os.Stat(filepath.Join(dst, "미분류_업체", "2024-02")); !os.IsNotExist(err) {
+		t.Fatalf("expected stale empty folder 2024-02 to be removed")
+	}
+
+	// Custom orange folder icon files must be applied inside 미분류_업체.
+	unclassDir := filepath.Join(dst, "미분류_업체")
+	if _, err := os.Stat(filepath.Join(unclassDir, "desktop.ini")); err != nil {
+		t.Fatalf("expected desktop.ini in unclassified folder: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(unclassDir, unclassifiedIconFileName)); err != nil {
+		t.Fatalf("expected icon file in unclassified folder: %v", err)
+	}
+
+	// Undo should restore the file and cleanly remove 미분류_업체 including icon metadata.
+	if _, err := UndoRun(manifest.RunID); err != nil {
+		t.Fatalf("UndoRun failed: %v", err)
+	}
+	if _, err := os.Stat(unclassDir); !os.IsNotExist(err) {
+		t.Fatalf("expected unclassified folder to be completely removed on Undo")
+	}
+}

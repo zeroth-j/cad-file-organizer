@@ -550,6 +550,7 @@
               cleanEmptyDir: $("cleanEmptyDir").checked,
               sourceDir: scanResult.config.sourceDir,
               targetDir: scanResult.config.targetDir,
+              unknownVendor: scanResult.config.unknownVendor || "미분류_업체",
               items: selected,
             }),
           });

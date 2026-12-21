@@ -138,7 +138,11 @@ func Scan(cfg Config) (*ScanResult, error) {
 		}
 
 		// Skip organizer's own config/executable/manifest files if user picked current dir
-		if lowerName == "config.json" || lowerName == "cadfileorganizer.exe" {
+		if lowerName == "config.json" || lowerName == "cadfileorganizer.exe" || lowerName == unclassifiedIconFileName {
+			return nil
+		}
+		// Skip desktop.ini generated inside the unclassified vendor folder for its custom orange icon
+		if lowerName == "desktop.ini" && strings.EqualFold(filepath.Base(filepath.Dir(p)), cfg.UnknownVendor) {
 			return nil
 		}
 		if cfg.IgnoreHidden && strings.HasPrefix(name, ".") && !cfg.DummyOSJunk {

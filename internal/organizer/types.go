@@ -119,6 +119,7 @@ type ExecuteRequest struct {
 	CleanEmptyDir bool       `json:"cleanEmptyDir"`
 	SourceDir     string     `json:"sourceDir"`
 	TargetDir     string     `json:"targetDir"`
+	UnknownVendor string     `json:"unknownVendor,omitempty"`
 	Items         []PlanItem `json:"items"`
 }
 

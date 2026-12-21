@@ -38,6 +38,11 @@ func Execute(req ExecuteRequest) (*RunManifest, error) {
 	}
 
 	runQuarantineDir := filepath.Join(quarantineDir, runID)
+	unknownVendor := sanitizeFolderName(req.UnknownVendor)
+	if unknownVendor == "" {
+		unknownVendor = "미분류_업체"
+	}
+	unclassifiedDirs := make(map[string]bool)
 
 	for _, item := range req.Items {
 		if !item.Selected || item.Type == ItemSkip {
@@ -87,6 +92,11 @@ func Execute(req ExecuteRequest) (*RunManifest, error) {
 				entry.Success = true
 				manifest.SuccessCount++
 				manifest.MovedCount++
+				if item.Vendor == unknownVendor {
+					if vDir := findVendorFolderPath(target, req.TargetDir, unknownVendor); vDir != "" {
+						unclassifiedDirs[vDir] = true
+					}
+				}
 			}
 
 		case ItemDuplicate:
@@ -151,8 +161,20 @@ func Execute(req ExecuteRequest) (*RunManifest, error) {
 		manifest.Entries = append(manifest.Entries, entry)
 	}
 
-	if req.CleanEmptyDir && req.Mode == "move" && req.SourceDir != "" {
-		manifest.RemovedDirs = removeEmptyDirs(req.SourceDir, quarantineDir)
+	if req.CleanEmptyDir {
+		if req.Mode == "move" && req.SourceDir != "" {
+			manifest.RemovedDirs += removeEmptyDirs(req.SourceDir, quarantineDir)
+		}
+		if req.TargetDir != "" && !strings.EqualFold(filepath.Clean(req.TargetDir), filepath.Clean(req.SourceDir)) {
+			manifest.RemovedDirs += removeEmptyDirs(req.TargetDir, quarantineDir)
+		}
+	}
+
+	// Mark unclassified vendor folders with a distinct orange '?' folder icon.
+	for vDir := range unclassifiedDirs {
+		if _, err := os.Stat(vDir); err == nil {
+			_ = ApplyUnclassifiedFolderIcon(vDir)
+		}
 	}
 
 	if err := saveManifest(manifest); err != nil {
@@ -278,8 +300,31 @@ func saveManifest(m *RunManifest) error {
 	return os.WriteFile(filepath.Join(dir, m.RunID+".json"), data, 0o644)
 }
 
+func findVendorFolderPath(targetFilePath, targetRoot, vendorName string) string {
+	if vendorName == "" {
+		return ""
+	}
+	dir := filepath.Dir(targetFilePath)
+	rootClean := filepath.Clean(targetRoot)
+	for {
+		if strings.EqualFold(filepath.Base(dir), vendorName) {
+			return dir
+		}
+		if strings.EqualFold(filepath.Clean(dir), rootClean) {
+			break
+		}
+		parent := filepath.Dir(dir)
+		if parent == dir {
+			break
+		}
+		dir = parent
+	}
+	return ""
+}
+
 func moveFile(src, dst string) error {
-	if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
+	dstDir := filepath.Dir(dst)
+	if err := os.MkdirAll(dstDir, 0o755); err != nil {
 		return err
 	}
 	if err := os.Rename(src, dst); err == nil {
@@ -287,15 +332,13 @@ func moveFile(src, dst string) error {
 	}
 	// Cross-drive move fallback: copy then remove source
 	if err := copyFile(src, dst); err != nil {
+		pruneEmptyParents(dstDir, 4)
 		return err
 	}
 	return os.Remove(src)
 }
 
 func copyFile(src, dst string) error {
-	if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
-		return err
-	}
 	in, err := os.Open(src)
 	if err != nil {
 		return err
@@ -307,19 +350,47 @@ func copyFile(src, dst string) error {
 		return err
 	}
 
+	dstDir := filepath.Dir(dst)
+	if err := os.MkdirAll(dstDir, 0o755); err != nil {
+		return err
+	}
+
 	out, err := os.Create(dst)
 	if err != nil {
+		pruneEmptyParents(dstDir, 4)
 		return err
 	}
 	if _, err := io.Copy(out, in); err != nil {
 		out.Close()
+		_ = os.Remove(dst)
+		pruneEmptyParents(dstDir, 4)
 		return err
 	}
 	if err := out.Close(); err != nil {
+		_ = os.Remove(dst)
+		pruneEmptyParents(dstDir, 4)
 		return err
 	}
 	_ = os.Chtimes(dst, fi.ModTime(), fi.ModTime())
 	return nil
+}
+
+func pruneEmptyParents(dir string, maxDepth int) {
+	cur := dir
+	for i := 0; i < maxDepth; i++ {
+		entries, err := os.ReadDir(cur)
+		if err != nil || len(entries) != 0 {
+			return
+		}
+		if os.Remove(cur) != nil {
+			return
+		}
+		parent := filepath.Dir(cur)
+		if parent == cur {
+			return
+		}
+		cur = parent
+	}
 }
 
 func uniqueFilePath(p string) string {
@@ -362,7 +433,36 @@ func removeEmptyDirs(root, protectDir string) int {
 	removed := 0
 	for _, d := range dirs {
 		entries, err := os.ReadDir(d)
-		if err == nil && len(entries) == 0 {
+		if err != nil {
+			continue
+		}
+		if len(entries) == 0 {
+			if os.Remove(d) == nil {
+				removed++
+			}
+			continue
+		}
+		// Treat a folder that contains ONLY our custom unclassified icon metadata as empty.
+		onlyIconMeta := true
+		for _, e := range entries {
+			if e.IsDir() {
+				onlyIconMeta = false
+				break
+			}
+			ln := strings.ToLower(e.Name())
+			if ln != "desktop.ini" && ln != unclassifiedIconFileName {
+				onlyIconMeta = false
+				break
+			}
+		}
+		if onlyIconMeta {
+			iniPath := filepath.Join(d, "desktop.ini")
+			icoPath := filepath.Join(d, unclassifiedIconFileName)
+			clearFileAttrs(iniPath)
+			clearFileAttrs(icoPath)
+			clearFileAttrs(d)
+			_ = os.Remove(iniPath)
+			_ = os.Remove(icoPath)
 			if os.Remove(d) == nil {
 				removed++
 			}
