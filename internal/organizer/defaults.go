@@ -176,6 +176,8 @@ func ClassifyCategory(ext string) string {
 	return "기타"
 }
 
+func boolPtr(v bool) *bool { return &v }
+
 // DefaultConfig returns sensible defaults tuned for Korean CAD/CAM/CAE engineers.
 func DefaultConfig() Config {
 	return Config{
@@ -189,8 +191,9 @@ func DefaultConfig() Config {
 		ConflictPolicy:  "rename",
 		IncludeSubdirs:  true,
 		IgnoreHidden:    true,
-		ExcludeDirs:     []string{"_정리보관함", ".git", "node_modules", "$RECYCLE.BIN", "System Volume Information"},
-		VendorFromPath:  true,
+		ExcludeDirs:         []string{"_정리보관함", ".git", "node_modules", "$RECYCLE.BIN", "System Volume Information"},
+		VendorFromTopSubdir: boolPtr(true),
+		VendorFromPath:      true,
 		VendorRules: []VendorRule{
 			{Name: "현대자동차", Keywords: []string{"현대", "hyundai", "hmc", "hm_"}},
 			{Name: "기아", Keywords: []string{"기아", "kia", "kmc"}},

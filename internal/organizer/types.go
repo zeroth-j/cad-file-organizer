@@ -35,8 +35,9 @@ type Config struct {
 	IncludeSubdirs  bool         `json:"includeSubdirs"`
 	IgnoreHidden    bool         `json:"ignoreHidden"`
 	ExcludeDirs     []string     `json:"excludeDirs"`
-	VendorRules     []VendorRule `json:"vendorRules"`
-	VendorFromPath  bool         `json:"vendorFromPath"`  // match vendor keywords against parent folder path too
+	VendorRules         []VendorRule `json:"vendorRules"`
+	VendorFromTopSubdir *bool        `json:"vendorFromTopSubdir,omitempty"` // treat first subfolder under sourceDir as vendor name before keyword rules
+	VendorFromPath      bool         `json:"vendorFromPath"`                // match vendor keywords against parent folder path too
 	DetectDupes     bool         `json:"detectDupes"`
 	DupeKeep        string       `json:"dupeKeep"`        // "newest", "oldest", "shortest_path"
 	DupeMinBytes    int64        `json:"dupeMinBytes"`    // ignore tiny files for dupe hashing if needed

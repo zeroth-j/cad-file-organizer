@@ -200,6 +200,7 @@
     $("dateFormat").value = cfg.dateFormat || "YYYY-MM";
     $("unknownVendor").value = cfg.unknownVendor || "미분류_업체";
     $("excludeDirs").value = (cfg.excludeDirs || []).join(", ");
+    $("vendorFromTopSubdir").checked = cfg.vendorFromTopSubdir !== false;
     $("vendorFromPath").checked = cfg.vendorFromPath !== false;
     $("detectDupes").checked = cfg.detectDupes !== false;
     $("dupeKeep").value = cfg.dupeKeep || "newest";
@@ -238,6 +239,7 @@
       vendorRules: vendorRules
         .map((v) => ({ name: (v.name || "").trim(), keywords: (v.keywords || []).filter(Boolean) }))
         .filter((v) => v.name && v.keywords.length > 0),
+      vendorFromTopSubdir: $("vendorFromTopSubdir").checked,
       vendorFromPath: $("vendorFromPath").checked,
       detectDupes: $("detectDupes").checked,
       dupeKeep: $("dupeKeep").value,

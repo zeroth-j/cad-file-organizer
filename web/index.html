@@ -114,7 +114,8 @@
           <h2>3. 업체 키워드 규칙</h2>
           <button id="btnAddVendor" class="btn btn-secondary btn-sm">+ 업체 추가</button>
         </div>
-        <label class="inline-check"><input type="checkbox" id="vendorFromPath" /> 상위 폴더 경로에서도 업체명 탐지</label>
+        <label class="inline-check strong"><input type="checkbox" id="vendorFromTopSubdir" checked /> 최상위 바로 아래 폴더명을 업체명으로 우선 사용</label>
+        <label class="inline-check"><input type="checkbox" id="vendorFromPath" /> 키워드 매칭 시 상위 폴더 경로도 포함</label>
         <div id="vendorList" class="vendor-list"></div>
       </section>
 

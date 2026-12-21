@@ -54,6 +54,8 @@ func TestScanExecuteAndUndo(t *testing.T) {
 	cfg.DupeKeep = "newest"
 	cfg.DupeAction = "quarantine"
 	cfg.DummyAction = "quarantine"
+	// Test keyword matching mode explicitly when top-level subfolder priority is disabled.
+	cfg.VendorFromTopSubdir = boolPtr(false)
 
 	res, err := Scan(cfg)
 	if err != nil {
@@ -139,4 +141,44 @@ func TestScanExecuteAndUndo(t *testing.T) {
 
 	// Clean up test manifest so we don't leave test data behind
 	_ = os.Remove(filepath.Join(HistoryDir(), manifest.RunID+".json"))
+}
+
+func TestVendorFromTopSubdirPriority(t *testing.T) {
+	tmp := t.TempDir()
+	src := filepath.Join(tmp, "src")
+	dst := filepath.Join(tmp, "dst")
+	ts := time.Date(2026, 12, 1, 10, 0, 0, 0, time.Local)
+
+	writeFile(t, filepath.Join(src, "현대일렉트릭", "2026", "bracket.step"), "HE-1", ts)
+	writeFile(t, filepath.Join(src, "현대로템", "frame.dwg"), "HR-1", ts)
+	writeFile(t, filepath.Join(src, "(주)대한정밀", "housing.prt"), "DH-1", ts)
+	writeFile(t, filepath.Join(src, "HMC_root_part.step"), "ROOT-HMC", ts)
+	writeFile(t, filepath.Join(src, "unclassified.step"), "ROOT-UNK", ts)
+
+	cfg := DefaultConfig()
+	cfg.SourceDir = src
+	cfg.TargetDir = dst
+	cfg.RuleOrder = []RuleKey{"vendor", "category"}
+
+	res, err := Scan(cfg)
+	if err != nil {
+		t.Fatalf("Scan failed: %v", err)
+	}
+	byName := make(map[string]PlanItem)
+	for _, it := range res.Items {
+		byName[it.FileName] = it
+	}
+
+	cases := map[string]string{
+		"bracket.step":      "현대일렉트릭",
+		"frame.dwg":         "현대로템",
+		"housing.prt":       "(주)대한정밀",
+		"HMC_root_part.step": "현대자동차",
+		"unclassified.step": "미분류_업체",
+	}
+	for fileName, wantVendor := range cases {
+		if got := byName[fileName].Vendor; got != wantVendor {
+			t.Errorf("%s: got vendor %q, want %q", fileName, got, wantVendor)
+		}
+	}
 }

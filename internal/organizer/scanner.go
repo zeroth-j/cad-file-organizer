@@ -428,7 +428,22 @@ func checkDummy(name, ext string, size int64, cfg Config) (bool, string) {
 	return false, ""
 }
 
+func vendorTopSubdirEnabled(cfg Config) bool {
+	return cfg.VendorFromTopSubdir == nil || *cfg.VendorFromTopSubdir
+}
+
 func detectVendor(fileName, relPath string, cfg Config) string {
+	// 1) Highest priority: first subfolder directly under SourceDir (handles SMEs and ambiguous names like 현대일렉트릭/현대로템).
+	if vendorTopSubdirEnabled(cfg) {
+		parts := strings.Split(filepath.ToSlash(relPath), "/")
+		if len(parts) >= 2 {
+			if topDir := sanitizeFolderName(parts[0]); topDir != "" {
+				return topDir
+			}
+		}
+	}
+
+	// 2) Fallback: keyword matching rules (for files directly in SourceDir root or when top-subdir mode is disabled).
 	targetText := strings.ToLower(fileName)
 	if cfg.VendorFromPath {
 		targetText = strings.ToLower(relPath)
