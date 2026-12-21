@@ -7,37 +7,98 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"strings"
+	"runtime"
 	"syscall"
+	"unsafe"
 )
 
-const createNoWindow = 0x08000000
+const (
+	createNoWindow        = 0x08000000
+	coinitApartmentThread = 0x00000002
+	bifReturnOnlyFSDirs   = 0x00000001
+	bifEditBox            = 0x00000010
+	bifNewDialogStyle     = 0x00000040
+	winMaxPath            = 260
+)
 
-// BrowseFolder opens a native Windows 11 folder selection dialog.
-func BrowseFolder(title string) (string, error) {
-	safeTitle := strings.ReplaceAll(title, "'", "''")
-	script := fmt.Sprintf(`
-Add-Type -AssemblyName System.Windows.Forms
-[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
-$d = New-Object System.Windows.Forms.FolderBrowserDialog
-$d.Description = '%s'
-$d.UseDescriptionForTitle = $true
-$d.ShowNewFolderButton = $true
-$form = New-Object System.Windows.Forms.Form
-$form.TopMost = $true
-$res = $d.ShowDialog($form)
-if ($res -eq [System.Windows.Forms.DialogResult]::OK) {
-    Write-Output $d.SelectedPath
+var (
+	modOle32   = syscall.NewLazyDLL("ole32.dll")
+	modShell32 = syscall.NewLazyDLL("shell32.dll")
+	modUser32  = syscall.NewLazyDLL("user32.dll")
+
+	procCoInitializeEx       = modOle32.NewProc("CoInitializeEx")
+	procCoUninitialize       = modOle32.NewProc("CoUninitialize")
+	procCoTaskMemFree        = modOle32.NewProc("CoTaskMemFree")
+	procSHBrowseForFolderW   = modShell32.NewProc("SHBrowseForFolderW")
+	procSHGetPathFromIDListW = modShell32.NewProc("SHGetPathFromIDListW")
+	procGetForegroundWindow  = modUser32.NewProc("GetForegroundWindow")
+)
+
+type browseInfoW struct {
+	hwndOwner      uintptr
+	pidlRoot       uintptr
+	pszDisplayName *uint16
+	lpszTitle      *uint16
+	ulFlags        uint32
+	lpfn           uintptr
+	lParam         uintptr
+	iImage         int32
 }
-`, safeTitle)
 
-	cmd := exec.Command("powershell.exe", "-NoProfile", "-STA", "-Command", script)
-	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: createNoWindow}
-	out, err := cmd.Output()
-	if err != nil {
-		return "", err
+// BrowseFolder opens a native Win32 folder selection dialog directly without PowerShell.
+func BrowseFolder(title string) (string, error) {
+	// Run on a dedicated locked OS thread so COM STA initialization is completely safe.
+	type result struct {
+		path string
+		err  error
 	}
-	return strings.TrimSpace(string(out)), nil
+	ch := make(chan result, 1)
+
+	go func() {
+		runtime.LockOSThread()
+		defer runtime.UnlockOSThread()
+
+		hr, _, _ := procCoInitializeEx.Call(0, coinitApartmentThread)
+		if hr == 0 || hr == 1 {
+			defer procCoUninitialize.Call()
+		}
+
+		titlePtr, err := syscall.UTF16PtrFromString(title)
+		if err != nil {
+			ch <- result{err: fmt.Errorf("제목 인코딩 오류: %w", err)}
+			return
+		}
+
+		var displayBuf [winMaxPath]uint16
+		owner, _, _ := procGetForegroundWindow.Call()
+
+		bi := browseInfoW{
+			hwndOwner:      owner,
+			pszDisplayName: &displayBuf[0],
+			lpszTitle:      titlePtr,
+			ulFlags:        bifReturnOnlyFSDirs | bifNewDialogStyle | bifEditBox,
+		}
+
+		pidl, _, _ := procSHBrowseForFolderW.Call(uintptr(unsafe.Pointer(&bi)))
+		if pidl == 0 {
+			// User clicked Cancel or closed the dialog.
+			ch <- result{path: "", err: nil}
+			return
+		}
+		defer procCoTaskMemFree.Call(pidl)
+
+		var pathBuf [winMaxPath]uint16
+		ok, _, _ := procSHGetPathFromIDListW.Call(pidl, uintptr(unsafe.Pointer(&pathBuf[0])))
+		if ok == 0 {
+			ch <- result{err: fmt.Errorf("선택한 폴더의 경로를 가져올 수 없습니다.")}
+			return
+		}
+
+		ch <- result{path: syscall.UTF16ToString(pathBuf[:]), err: nil}
+	}()
+
+	res := <-ch
+	return res.path, res.err
 }
 
 // OpenFolder opens the specified directory in Windows File Explorer.

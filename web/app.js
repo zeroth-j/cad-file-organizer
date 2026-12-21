@@ -576,28 +576,31 @@
   }
 
   // Event wiring
-  $("btnBrowseSource").addEventListener("click", async () => {
+  async function browseInto(inputId, btnId, title) {
+    const btn = $(btnId);
+    const origText = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = "선택 중...";
     try {
-      const res = await api("/api/browse", { method: "POST", body: JSON.stringify({ title: "정리할 원본 폴더를 선택하세요" }) });
+      const res = await api("/api/browse", { method: "POST", body: JSON.stringify({ title }) });
       if (res.path) {
-        $("sourceDir").value = res.path;
+        $(inputId).value = res.path;
         updatePathPreview();
       }
     } catch (err) {
       showToast(err.message, "error");
+    } finally {
+      btn.disabled = false;
+      btn.textContent = origText;
     }
+  }
+
+  $("btnBrowseSource").addEventListener("click", () => {
+    browseInto("sourceDir", "btnBrowseSource", "정리할 원본 폴더를 선택하세요");
   });
 
-  $("btnBrowseTarget").addEventListener("click", async () => {
-    try {
-      const res = await api("/api/browse", { method: "POST", body: JSON.stringify({ title: "저장할 대상 폴더를 선택하세요" }) });
-      if (res.path) {
-        $("targetDir").value = res.path;
-        updatePathPreview();
-      }
-    } catch (err) {
-      showToast(err.message, "error");
-    }
+  $("btnBrowseTarget").addEventListener("click", () => {
+    browseInto("targetDir", "btnBrowseTarget", "저장할 대상 폴더를 선택하세요");
   });
 
   $("sourceDir").addEventListener("input", updatePathPreview);
