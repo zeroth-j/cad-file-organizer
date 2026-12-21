@@ -270,6 +270,14 @@ func OpenFolder(path string) error {
 	return cmd.Start()
 }
 
+// OpenFile opens a file (such as the bundled PDF manual) with the Windows default application.
+func OpenFile(path string) error {
+	clean := filepath.Clean(path)
+	cmd := exec.Command("rundll32", "url.dll,FileProtocolHandler", clean)
+	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: createNoWindow}
+	return cmd.Start()
+}
+
 func resolveLaunchBounds(wb *WindowBounds) WindowBounds {
 	var wa winRect
 	ok, _, _ := procSystemParametersInfoW.Call(spiGetWorkArea, 0, uintptr(unsafe.Pointer(&wa)), 0)

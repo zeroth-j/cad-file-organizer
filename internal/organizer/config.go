@@ -4,16 +4,40 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"sort"
+	"strings"
 )
 
-// AppDataDir returns the directory next to the running executable where config and history are saved.
+// isDirWritable checks whether the current user can create and remove a temporary file inside dir.
+func isDirWritable(dir string) bool {
+	if dir == "" {
+		return false
+	}
+	f, err := os.CreateTemp(dir, ".cad_org_write_test_*")
+	if err != nil {
+		return false
+	}
+	name := f.Name()
+	_ = f.Close()
+	_ = os.Remove(name)
+	return true
+}
+
+// AppDataDir returns the directory where config.json and history manifests are saved.
+// In portable mode (writable exe folder), it stores data next to the executable.
+// When installed under a read-only location such as C:\Program Files, it falls back to %AppData%\CADFileOrganizer.
 func AppDataDir() string {
 	exe, err := os.Executable()
 	if err == nil {
 		dir := filepath.Dir(exe)
-		// Avoid writing next to go test temp binaries if possible; normal exe runs write beside itself.
-		if dir != "" && dir != "." {
+		if dir != "" && dir != "." && isDirWritable(dir) {
 			return dir
+		}
+	}
+	if cfgDir, err := os.UserConfigDir(); err == nil && cfgDir != "" {
+		appDir := filepath.Join(cfgDir, "CADFileOrganizer")
+		if os.MkdirAll(appDir, 0o755) == nil {
+			return appDir
 		}
 	}
 	cwd, err := os.Getwd()
@@ -21,6 +45,41 @@ func AppDataDir() string {
 		return cwd
 	}
 	return "."
+}
+
+// FindManualPath locates the newest bundled PDF user manual next to the executable or in ../docs.
+func FindManualPath() (string, bool) {
+	var searchDirs []string
+	if exe, err := os.Executable(); err == nil {
+		exeDir := filepath.Dir(exe)
+		searchDirs = append(searchDirs, exeDir, filepath.Join(exeDir, "docs"), filepath.Join(exeDir, "..", "docs"))
+	}
+	if cwd, err := os.Getwd(); err == nil {
+		searchDirs = append(searchDirs, cwd, filepath.Join(cwd, "docs"))
+	}
+
+	seen := make(map[string]bool)
+	for _, dir := range searchDirs {
+		abs, err := filepath.Abs(dir)
+		if err != nil || seen[strings.ToLower(abs)] {
+			continue
+		}
+		seen[strings.ToLower(abs)] = true
+
+		// Exact canonical filename (installed via Setup.exe)
+		canonical := filepath.Join(abs, "CADFileOrganizer_Manual.pdf")
+		if _, err := os.Stat(canonical); err == nil {
+			return canonical, true
+		}
+
+		// Versioned manual filename (e.g. CADFileOrganizer_v1.4.0_Manual.pdf), pick latest lexicographically
+		matches, _ := filepath.Glob(filepath.Join(abs, "CADFileOrganizer*_Manual.pdf"))
+		if len(matches) > 0 {
+			sort.Strings(matches)
+			return matches[len(matches)-1], true
+		}
+	}
+	return "", false
 }
 
 // ConfigPath returns the full path to config.json.

@@ -1,6 +1,6 @@
 ﻿; CAD · CAM · CAE 파일 정리기 - Windows 11 Inno Setup 6 Script
 #define MyAppName "CAD · CAM · CAE 파일 정리기"
-#define MyAppVersion "1.3.2"
+#define MyAppVersion "1.4.0"
 #define MyAppPublisher "Programmed by ㅈㅅㅇ"
 #define MyAppURL "https://github.com/zeroth-j/cad-file-organizer"
 #define MyAppExeName "CADFileOrganizer.exe"
@@ -16,8 +16,8 @@ AppSupportURL={#MyAppURL}
 AppUpdatesURL={#MyAppURL}
 DefaultDirName={autopf}\CADFileOrganizer
 DisableProgramGroupPage=yes
-; Per-user install by default so config.json and undo history remain writable next to the exe.
-PrivilegesRequired=lowest
+; Install to C:\Program Files\CADFileOrganizer by default. App data automatically falls back to %AppData%\CADFileOrganizer when non-writable.
+PrivilegesRequired=admin
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 OutputDir=..\dist
@@ -30,7 +30,7 @@ SolidCompression=yes
 WizardStyle=modern
 CloseApplications=yes
 RestartApplications=no
-VersionInfoVersion=1.3.2.0
+VersionInfoVersion=1.4.0.0
 VersionInfoProductName={#MyAppName}
 VersionInfoProductVersion={#MyAppVersion}
 VersionInfoDescription={#MyAppName} 설치 프로그램
@@ -43,6 +43,7 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 
 [Files]
 Source: "..\dist\{#MyAppExeName}"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\docs\CADFileOrganizer_v{#MyAppVersion}_Manual.pdf"; DestDir: "{app}"; DestName: "CADFileOrganizer_Manual.pdf"; Flags: ignoreversion
 
 [Icons]
 Name: "{autoprograms}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"

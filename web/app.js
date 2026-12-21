@@ -756,6 +756,14 @@
     sendHeartbeat();
   });
 
+  $("btnHelp").addEventListener("click", async () => {
+    try {
+      await api("/api/open-manual", { method: "POST" });
+    } catch (err) {
+      showToast(err.message, "error");
+    }
+  });
+
   $("btnShutdown").addEventListener("click", async () => {
     closingSent = true;
     saveWindowBounds(true);

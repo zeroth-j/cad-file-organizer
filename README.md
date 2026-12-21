@@ -21,5 +21,5 @@ go test -v ./...
 $env:GOOS="windows"
 $env:GOARCH="amd64"
 $env:CGO_ENABLED="0"
-go build -ldflags="-H=windowsgui -s -w" -o dist/CADFileOrganizer_v1.3.2.exe .
+go build -ldflags="-H=windowsgui -s -w" -o dist/CADFileOrganizer_v1.4.0.exe .
 ```

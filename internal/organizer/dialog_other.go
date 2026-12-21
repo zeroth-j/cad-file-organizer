@@ -17,6 +17,11 @@ func OpenFolder(path string) error {
 	return exec.Command("xdg-open", path).Start()
 }
 
+// OpenFile attempts xdg-open on Linux.
+func OpenFile(path string) error {
+	return exec.Command("xdg-open", path).Start()
+}
+
 // OpenAppWindow attempts xdg-open on Linux.
 func OpenAppWindow(url string, _ *WindowBounds) error {
 	return exec.Command("xdg-open", url).Start()

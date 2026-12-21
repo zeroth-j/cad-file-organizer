@@ -236,6 +236,23 @@ func main() {
 		writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 	})
 
+	mux.HandleFunc("/api/open-manual", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			writeJSON(w, http.StatusMethodNotAllowed, map[string]string{"error": "Method not allowed"})
+			return
+		}
+		manualPath, ok := organizer.FindManualPath()
+		if !ok {
+			writeJSON(w, http.StatusNotFound, map[string]string{"error": "사용 설명서 PDF 파일을 찾을 수 없습니다."})
+			return
+		}
+		if err := organizer.OpenFile(manualPath); err != nil {
+			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "사용 설명서 열기 실패: " + err.Error()})
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "path": manualPath})
+	})
+
 	mux.HandleFunc("/api/window-state", func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost {
 			writeJSON(w, http.StatusMethodNotAllowed, map[string]string{"error": "Method not allowed"})
