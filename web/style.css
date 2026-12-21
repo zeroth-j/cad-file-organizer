@@ -33,7 +33,7 @@ html, body {
   font-family: "Malgun Gothic", "Pretendard", "Segoe UI", -apple-system, BlinkMacSystemFont, sans-serif;
   font-size: 13px;
   line-height: 1.45;
-  height: 100%;
+  min-height: 100%;
 }
 
 .topbar {
@@ -45,7 +45,7 @@ html, body {
   border-bottom: 1px solid var(--border);
   position: sticky;
   top: 0;
-  z-index: 20;
+  z-index: 40;
 }
 
 .brand {
