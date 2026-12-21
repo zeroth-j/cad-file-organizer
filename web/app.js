@@ -686,14 +686,54 @@
     windowSaveTimer = setTimeout(() => saveWindowBounds(false), 300);
   }
 
+  function sendHeartbeat() {
+    if (closingSent) return;
+    const payload = JSON.stringify({ hidden: document.visibilityState === "hidden" });
+    fetch("/api/heartbeat", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: payload,
+      keepalive: true,
+    }).catch(() => {});
+  }
+
+  let closingSent = false;
+  function notifyWindowClosing() {
+    if (closingSent) return;
+    closingSent = true;
+    const payload = JSON.stringify({ closing: true });
+    if (navigator.sendBeacon) {
+      try {
+        const blob = new Blob([payload], { type: "application/json" });
+        if (navigator.sendBeacon("/api/closing", blob)) return;
+      } catch (_) {
+        // Fallback to keepalive fetch below
+      }
+    }
+    fetch("/api/closing", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: payload,
+      keepalive: true,
+    }).catch(() => {});
+  }
+
   window.addEventListener("resize", scheduleSaveWindowBounds);
-  window.addEventListener("beforeunload", () => saveWindowBounds(true));
-  window.addEventListener("pagehide", () => saveWindowBounds(true));
+  window.addEventListener("beforeunload", () => {
+    saveWindowBounds(true);
+    notifyWindowClosing();
+  });
+  window.addEventListener("pagehide", () => {
+    saveWindowBounds(true);
+    notifyWindowClosing();
+  });
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "hidden") saveWindowBounds(true);
+    sendHeartbeat();
   });
 
   $("btnShutdown").addEventListener("click", async () => {
+    closingSent = true;
     saveWindowBounds(true);
     try {
       await api("/api/shutdown", { method: "POST" });
@@ -746,7 +786,9 @@
       const cfg = await api("/api/config");
       applyConfigToUI(cfg);
       lastSavedBounds = getWindowBounds();
+      sendHeartbeat();
       setInterval(() => saveWindowBounds(false), 1000);
+      setInterval(sendHeartbeat, 2000);
     } catch (err) {
       showToast("설정 불러오기 실패: " + err.message, "error");
     }

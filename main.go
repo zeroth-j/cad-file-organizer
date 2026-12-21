@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"os"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"cad-file-organizer/internal/organizer"
@@ -26,15 +27,67 @@ func main() {
 
 	mux := http.NewServeMux()
 	var mu sync.Mutex
-	var shutdownTimer *time.Timer
+	var closingTimer *time.Timer
+	var heartbeatTimer *time.Timer
+	var activeReqs atomic.Int64
+	var shuttingDown atomic.Bool
+	autoShutdown := !*noBrowser
+
+	exitProcess := func() {
+		if shuttingDown.CompareAndSwap(false, true) {
+			os.Exit(0)
+		}
+	}
+
+	var scheduleClosing func(delay time.Duration)
+	scheduleClosing = func(delay time.Duration) {
+		if !autoShutdown {
+			return
+		}
+		mu.Lock()
+		defer mu.Unlock()
+		if closingTimer != nil {
+			closingTimer.Stop()
+		}
+		closingTimer = time.AfterFunc(delay, func() {
+			if activeReqs.Load() > 0 {
+				scheduleClosing(1 * time.Second)
+				return
+			}
+			exitProcess()
+		})
+	}
+
+	var resetHeartbeat func(hidden bool)
+	resetHeartbeat = func(hidden bool) {
+		mu.Lock()
+		defer mu.Unlock()
+		if !hidden && closingTimer != nil {
+			closingTimer.Stop()
+			closingTimer = nil
+		}
+		if !autoShutdown {
+			return
+		}
+		if heartbeatTimer != nil {
+			heartbeatTimer.Stop()
+			heartbeatTimer = nil
+		}
+		if hidden {
+			// Avoid exiting when the window is merely minimized and browser timers are throttled.
+			return
+		}
+		heartbeatTimer = time.AfterFunc(30*time.Second, func() {
+			if activeReqs.Load() > 0 {
+				resetHeartbeat(false)
+				return
+			}
+			exitProcess()
+		})
+	}
 
 	resetShutdown := func() {
-		// Reserved for optional heartbeat shutdown if desired in the future.
-		mu.Lock()
-		if shutdownTimer != nil {
-			shutdownTimer.Stop()
-		}
-		mu.Unlock()
+		resetHeartbeat(false)
 	}
 
 	writeJSON := func(w http.ResponseWriter, status int, v any) {
@@ -200,11 +253,25 @@ func main() {
 		writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 	})
 
+	mux.HandleFunc("/api/heartbeat", func(w http.ResponseWriter, r *http.Request) {
+		var body struct {
+			Hidden bool `json:"hidden"`
+		}
+		_ = json.NewDecoder(r.Body).Decode(&body)
+		resetHeartbeat(body.Hidden)
+		writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+	})
+
+	mux.HandleFunc("/api/closing", func(w http.ResponseWriter, r *http.Request) {
+		scheduleClosing(1500 * time.Millisecond)
+		writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+	})
+
 	mux.HandleFunc("/api/shutdown", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 		go func() {
 			time.Sleep(300 * time.Millisecond)
-			os.Exit(0)
+			exitProcess()
 		}()
 	})
 
@@ -213,6 +280,14 @@ func main() {
 		log.Fatal(err)
 	}
 	mux.Handle("/", http.FileServer(http.FS(sub)))
+
+	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/api/closing" && r.URL.Path != "/api/shutdown" && r.URL.Path != "/api/heartbeat" {
+			activeReqs.Add(1)
+			defer activeReqs.Add(-1)
+		}
+		mux.ServeHTTP(w, r)
+	})
 
 	ln, err := net.Listen("tcp", *addrFlag)
 	if err != nil {
@@ -229,7 +304,7 @@ func main() {
 		}()
 	}
 
-	srv := &http.Server{Handler: mux}
+	srv := &http.Server{Handler: handler}
 	if err := srv.Serve(ln); err != nil && err != http.ErrServerClosed {
 		log.Fatal(err)
 	}
