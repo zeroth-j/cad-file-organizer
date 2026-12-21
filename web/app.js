@@ -639,7 +639,62 @@
     }
   });
 
+  // Track window position/size changes and persist to config.json for the next launch.
+  let lastSavedBounds = null;
+  let windowSaveTimer = null;
+
+  function getWindowBounds() {
+    const rawX = typeof window.screenX === "number" ? window.screenX : window.screenLeft;
+    const rawY = typeof window.screenY === "number" ? window.screenY : window.screenTop;
+    const x = Math.round(rawX || 0);
+    const y = Math.round(rawY || 0);
+    const width = Math.round(window.outerWidth || 0);
+    const height = Math.round(window.outerHeight || 0);
+    if (width < 500 || height < 360) return null;
+    if (x <= -10000 || y <= -10000) return null;
+    return { x, y, width, height };
+  }
+
+  function boundsEqual(a, b) {
+    return !!(a && b && a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height);
+  }
+
+  function saveWindowBounds(force = false) {
+    const b = getWindowBounds();
+    if (!b) return;
+    if (!force && boundsEqual(b, lastSavedBounds)) return;
+    lastSavedBounds = b;
+    const payload = JSON.stringify(b);
+    if (force && navigator.sendBeacon) {
+      try {
+        const blob = new Blob([payload], { type: "application/json" });
+        if (navigator.sendBeacon("/api/window-state", blob)) return;
+      } catch (_) {
+        // Fallback to keepalive fetch below
+      }
+    }
+    fetch("/api/window-state", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: payload,
+      keepalive: true,
+    }).catch(() => {});
+  }
+
+  function scheduleSaveWindowBounds() {
+    clearTimeout(windowSaveTimer);
+    windowSaveTimer = setTimeout(() => saveWindowBounds(false), 300);
+  }
+
+  window.addEventListener("resize", scheduleSaveWindowBounds);
+  window.addEventListener("beforeunload", () => saveWindowBounds(true));
+  window.addEventListener("pagehide", () => saveWindowBounds(true));
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden") saveWindowBounds(true);
+  });
+
   $("btnShutdown").addEventListener("click", async () => {
+    saveWindowBounds(true);
     try {
       await api("/api/shutdown", { method: "POST" });
       window.close();
@@ -690,6 +745,8 @@
     try {
       const cfg = await api("/api/config");
       applyConfigToUI(cfg);
+      lastSavedBounds = getWindowBounds();
+      setInterval(() => saveWindowBounds(false), 1000);
     } catch (err) {
       showToast("설정 불러오기 실패: " + err.message, "error");
     }
