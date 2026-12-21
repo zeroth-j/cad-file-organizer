@@ -75,6 +75,15 @@ html, body {
   font-weight: 700;
   margin: 0;
   letter-spacing: -0.02em;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.title-version {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--primary);
 }
 
 .subtitle {
