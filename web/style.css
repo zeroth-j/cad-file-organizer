@@ -41,8 +41,10 @@ html, body {
   align-items: center;
   justify-content: space-between;
   padding: 12px 20px;
-  background: var(--surface);
-  border-bottom: 1px solid var(--border);
+  background: linear-gradient(125deg, #0f172a 0%, #1e3a8a 58%, #2563eb 100%);
+  color: #f8fafc;
+  border-bottom: 1px solid rgba(15, 23, 42, 0.25);
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.16);
   position: sticky;
   top: 0;
   z-index: 40;
@@ -62,6 +64,7 @@ html, body {
   display: grid;
   place-items: center;
   flex-shrink: 0;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.35);
 }
 
 .brand-icon img {
@@ -75,6 +78,7 @@ html, body {
   font-weight: 700;
   margin: 0;
   letter-spacing: -0.02em;
+  color: #ffffff;
   display: flex;
   align-items: center;
   gap: 6px;
@@ -82,13 +86,13 @@ html, body {
 
 .title-version {
   font-size: 12px;
-  font-weight: 600;
-  color: var(--primary);
+  font-weight: 700;
+  color: #bfdbfe;
 }
 
 .subtitle {
   margin: 1px 0 0;
-  color: var(--text-light);
+  color: #dbeafe;
   font-size: 12px;
 }
 
@@ -98,13 +102,36 @@ html, body {
   gap: 8px;
 }
 
+.topbar .btn-ghost {
+  color: #e2e8f0;
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.18);
+}
+
+.topbar .btn-ghost:hover {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.topbar .btn-secondary {
+  color: #0f172a;
+  background: #ffffff;
+  border-color: #ffffff;
+  font-weight: 600;
+}
+
+.topbar .btn-secondary:hover {
+  background: #eff6ff;
+  border-color: #dbeafe;
+}
+
 .topbar-meta {
   display: flex;
   flex-direction: column;
   align-items: flex-end;
   padding-left: 12px;
   margin-left: 4px;
-  border-left: 1px solid var(--border);
+  border-left: 1px solid rgba(255, 255, 255, 0.25);
   line-height: 1.25;
 }
 
@@ -112,16 +139,17 @@ html, body {
   display: inline-block;
   font-size: 10.5px;
   font-weight: 700;
-  color: var(--primary);
-  background: var(--blue-bg);
-  padding: 1px 6px;
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.2);
+  border: 1px solid rgba(255, 255, 255, 0.32);
+  padding: 1px 7px;
   border-radius: 99px;
 }
 
 .credit-text {
   font-size: 11px;
   font-weight: 600;
-  color: var(--text-muted);
+  color: #dbeafe;
   white-space: nowrap;
   margin-top: 2px;
 }
