@@ -243,3 +243,38 @@ func TestUnclassifiedIconAndEmptyDirCleanup(t *testing.T) {
 		t.Fatalf("expected unclassified folder to be completely removed on Undo")
 	}
 }
+
+func TestNoDuplicateVendorInSourceFolder(t *testing.T) {
+	tmp := t.TempDir()
+	src := filepath.Join(tmp, "src")
+	dst := filepath.Join(tmp, "dst")
+	ts := time.Date(2026, 3, 30, 10, 35, 0, 0, time.Local)
+
+	writeFile(t, filepath.Join(src, "현대", "HK-D26-518-2.STEP"), "STEP-1", ts)
+	writeFile(t, filepath.Join(src, "현대", "도면수정본", "bracket.dwg"), "DWG-1", ts)
+
+	cfg := DefaultConfig()
+	cfg.SourceDir = src
+	cfg.TargetDir = dst
+	cfg.RuleOrder = []RuleKey{"vendor", "date", "category", "extension", "source_folder"}
+	cfg.DateFormat = "YYYY-MM"
+
+	res, err := Scan(cfg)
+	if err != nil {
+		t.Fatalf("Scan failed: %v", err)
+	}
+	byName := make(map[string]PlanItem)
+	for _, it := range res.Items {
+		byName[it.FileName] = it
+	}
+
+	want1 := filepath.Join("현대", "2026-03", "CAD", "STEP", "HK-D26-518-2.STEP")
+	if got := byName["HK-D26-518-2.STEP"].RelTargetPath; got != want1 {
+		t.Errorf("unexpected target path for direct vendor child: got %q, want %q", got, want1)
+	}
+
+	want2 := filepath.Join("현대", "2026-03", "CAD", "DWG", "도면수정본", "bracket.dwg")
+	if got := byName["bracket.dwg"].RelTargetPath; got != want2 {
+		t.Errorf("unexpected target path for nested subfolder: got %q, want %q", got, want2)
+	}
+}

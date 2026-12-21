@@ -500,6 +500,14 @@ func formatDateBucket(t time.Time, fmtStr string) string {
 }
 
 func buildTargetPath(cfg Config, relSource, fileName, ext, vendor, category, dateBucket string) string {
+	hasVendorRule := false
+	for _, r := range cfg.RuleOrder {
+		if r == "vendor" {
+			hasVendorRule = true
+			break
+		}
+	}
+
 	parts := []string{cfg.TargetDir}
 	for _, r := range cfg.RuleOrder {
 		switch r {
@@ -529,7 +537,12 @@ func buildTargetPath(cfg Config, relSource, fileName, ext, vendor, category, dat
 		case "source_folder":
 			dir := filepath.Dir(relSource)
 			if dir != "." && dir != "" {
-				for _, seg := range strings.Split(filepath.ToSlash(dir), "/") {
+				segs := strings.Split(filepath.ToSlash(dir), "/")
+				// Avoid repeating the vendor folder name when the vendor rule is already active.
+				if hasVendorRule && vendor != "" && len(segs) > 0 && strings.EqualFold(sanitizeFolderName(segs[0]), vendor) {
+					segs = segs[1:]
+				}
+				for _, seg := range segs {
 					if seg != "" {
 						parts = append(parts, sanitizeFolderName(seg))
 					}
