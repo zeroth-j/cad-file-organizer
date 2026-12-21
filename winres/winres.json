@@ -8,18 +8,18 @@
     "#1": {
       "0412": {
         "fixed": {
-          "file_version": "1.4.0.0",
-          "product_version": "1.4.0.0"
+          "file_version": "1.4.1.0",
+          "product_version": "1.4.1.0"
         },
         "info": {
           "0412": {
             "CompanyName": "Programmed by ㅈㅅㅇ",
             "FileDescription": "CAD CAM CAE File Organizer",
-            "FileVersion": "1.4.0.0",
+            "FileVersion": "1.4.1.0",
             "InternalName": "CADFileOrganizer",
             "OriginalFilename": "CADFileOrganizer.exe",
             "ProductName": "CAD CAM CAE File Organizer",
-            "ProductVersion": "1.4.0.0"
+            "ProductVersion": "1.4.1.0"
           }
         }
       }

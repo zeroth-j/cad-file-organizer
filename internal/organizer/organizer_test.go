@@ -278,3 +278,17 @@ func TestNoDuplicateVendorInSourceFolder(t *testing.T) {
 		t.Errorf("unexpected target path for nested subfolder: got %q, want %q", got, want2)
 	}
 }
+
+func TestImageCategoryExtensions(t *testing.T) {
+	exts := []string{
+		".png", ".jpg", ".jpeg", ".jfif", ".bmp", ".gif",
+		".tif", ".tiff", ".webp", ".svg", ".heic", ".heif",
+		".avif", ".ico", ".psd", ".ai", ".eps", ".emf", ".wmf",
+		".tga", ".raw", ".dng", ".cr2", ".nef", ".arw", ".exr", ".hdr",
+	}
+	for _, ext := range exts {
+		if got := ClassifyCategory(ext); got != "이미지" {
+			t.Errorf("ClassifyCategory(%q) = %q, want %q", ext, got, "이미지")
+		}
+	}
+}
