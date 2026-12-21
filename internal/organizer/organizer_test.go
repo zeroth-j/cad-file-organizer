@@ -1,0 +1,142 @@
+package organizer
+
+import (
+	"os"
+	"path/filepath"
+	"testing"
+	"time"
+)
+
+func writeFile(t *testing.T, path, content string, modTime time.Time) {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if !modTime.IsZero() {
+		if err := os.Chtimes(path, modTime, modTime); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+func TestScanExecuteAndUndo(t *testing.T) {
+	tmp := t.TempDir()
+	src := filepath.Join(tmp, "src")
+	dst := filepath.Join(tmp, "dst")
+
+	older := time.Date(2025, 3, 10, 9, 0, 0, 0, time.Local)
+	newer := time.Date(2026, 11, 20, 14, 0, 0, 0, time.Local)
+
+	// CAD file matching Hyundai + filename date 20250412
+	writeFile(t, filepath.Join(src, "misc", "HMC_bracket_20250412.step"), "STEP-DATA-UNIQUE-1", older)
+	// CAM file matching Samsung via parent folder
+	writeFile(t, filepath.Join(src, "삼성전자_지그", "roughing.nc"), "G01 X10 Y20 Z-5", newer)
+	// CAE file (no vendor match -> 미분류_업체)
+	writeFile(t, filepath.Join(src, "analysis.odb"), "CAE-RESULT-DATA", newer)
+	// Duplicate pair (same content, older vs newer)
+	writeFile(t, filepath.Join(src, "dup", "part_old.stl"), "IDENTICAL-MESH-CONTENT", older)
+	writeFile(t, filepath.Join(src, "dup", "part_new.stl"), "IDENTICAL-MESH-CONTENT", newer)
+	// Dummy files
+	writeFile(t, filepath.Join(src, "empty.step"), "", newer)
+	writeFile(t, filepath.Join(src, "~$assembly.sldasm"), "lock", newer)
+	writeFile(t, filepath.Join(src, "plan.bak"), "backup", newer)
+	writeFile(t, filepath.Join(src, "Thumbs.db"), "cache", newer)
+
+	cfg := DefaultConfig()
+	cfg.SourceDir = src
+	cfg.TargetDir = dst
+	cfg.RuleOrder = []RuleKey{"vendor", "date", "category"}
+	cfg.DateSource = "filename_or_mod"
+	cfg.DateFormat = "YYYY-MM"
+	cfg.DupeKeep = "newest"
+	cfg.DupeAction = "quarantine"
+	cfg.DummyAction = "quarantine"
+
+	res, err := Scan(cfg)
+	if err != nil {
+		t.Fatalf("Scan failed: %v", err)
+	}
+
+	if res.Summary.TotalFiles != 9 {
+		t.Fatalf("expected 9 total files, got %d", res.Summary.TotalFiles)
+	}
+	if res.Summary.DummyCount != 4 {
+		t.Fatalf("expected 4 dummy files, got %d", res.Summary.DummyCount)
+	}
+	if res.Summary.DuplicateCount != 1 {
+		t.Fatalf("expected 1 duplicate file, got %d", res.Summary.DuplicateCount)
+	}
+	if res.Summary.MoveCount != 4 {
+		t.Fatalf("expected 4 move items, got %d", res.Summary.MoveCount)
+	}
+
+	byName := make(map[string]PlanItem)
+	for _, it := range res.Items {
+		byName[it.FileName] = it
+	}
+
+	hmc := byName["HMC_bracket_20250412.step"]
+	wantHMC := filepath.Join("현대자동차", "2025-04", "CAD", "HMC_bracket_20250412.step")
+	if hmc.RelTargetPath != wantHMC {
+		t.Errorf("HMC target mismatch: got %q, want %q", hmc.RelTargetPath, wantHMC)
+	}
+
+	sec := byName["roughing.nc"]
+	wantSEC := filepath.Join("삼성전자", "2026-11", "CAM", "roughing.nc")
+	if sec.RelTargetPath != wantSEC {
+		t.Errorf("Samsung CAM target mismatch: got %q, want %q", sec.RelTargetPath, wantSEC)
+	}
+
+	cae := byName["analysis.odb"]
+	wantCAE := filepath.Join("미분류_업체", "2026-11", "CAE", "analysis.odb")
+	if cae.RelTargetPath != wantCAE {
+		t.Errorf("CAE target mismatch: got %q, want %q", cae.RelTargetPath, wantCAE)
+	}
+
+	if byName["part_old.stl"].Type != ItemDuplicate {
+		t.Errorf("expected part_old.stl to be marked duplicate, got %s", byName["part_old.stl"].Type)
+	}
+	if byName["part_new.stl"].Type != ItemMove {
+		t.Errorf("expected part_new.stl to be kept and moved, got %s", byName["part_new.stl"].Type)
+	}
+
+	// Execute move + quarantine
+	manifest, err := Execute(ExecuteRequest{
+		Mode:          "move",
+		DupeAction:    "quarantine",
+		DummyAction:   "quarantine",
+		QuarantineDir: filepath.Join(dst, "_정리보관함"),
+		Conflict:      "rename",
+		CleanEmptyDir: true,
+		SourceDir:     src,
+		TargetDir:     dst,
+		Items:         res.Items,
+	})
+	if err != nil {
+		t.Fatalf("Execute failed: %v", err)
+	}
+	if manifest.SuccessCount != 9 || manifest.FailCount != 0 {
+		t.Fatalf("unexpected manifest counts: success=%d fail=%d", manifest.SuccessCount, manifest.FailCount)
+	}
+	if _, err := os.Stat(filepath.Join(dst, wantHMC)); err != nil {
+		t.Fatalf("expected organized file missing: %v", err)
+	}
+
+	// Undo the run and ensure original file is restored
+	undoRes, err := UndoRun(manifest.RunID)
+	if err != nil {
+		t.Fatalf("UndoRun failed: %v", err)
+	}
+	if undoRes.RestoredCount != 9 || undoRes.FailCount != 0 {
+		t.Fatalf("unexpected undo counts: restored=%d fail=%d", undoRes.RestoredCount, undoRes.FailCount)
+	}
+	if _, err := os.Stat(filepath.Join(src, "misc", "HMC_bracket_20250412.step")); err != nil {
+		t.Fatalf("expected restored original file missing: %v", err)
+	}
+
+	// Clean up test manifest so we don't leave test data behind
+	_ = os.Remove(filepath.Join(HistoryDir(), manifest.RunID+".json"))
+}

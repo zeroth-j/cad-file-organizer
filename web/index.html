@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CAD · CAM · CAE 파일 정리기</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 2L2 7l10 5 10-5-10-5z"/>
+          <path d="M2 17l10 5 10-5"/>
+          <path d="M2 12l10 5 10-5"/>
+        </svg>
+      </div>
+      <div>
+        <h1>CAD · CAM · CAE 파일 정리기</h1>
+        <p class="subtitle">업체별 · 날짜별 · 분야별 자동 분류 및 중복/더미 안전 정리</p>
+      </div>
+    </div>
+    <div class="topbar-actions">
+      <button id="btnResetConfig" class="btn btn-ghost" title="설정을 기본값으로 초기화">기본값 복원</button>
+      <button id="btnSaveConfig" class="btn btn-secondary">설정 저장</button>
+      <button id="btnShutdown" class="btn btn-ghost" title="프로그램 종료">종료</button>
+    </div>
+  </header>
+
+  <main class="layout">
+    <!-- Left Settings Panel -->
+    <aside class="sidebar">
+      <section class="card">
+        <h2>1. 폴더 선택 및 기본 옵션</h2>
+        <div class="field">
+          <label for="sourceDir">정리할 원본 폴더</label>
+          <div class="input-row">
+            <input type="text" id="sourceDir" placeholder="예: D:\작업파일_정리전" />
+            <button class="btn btn-secondary btn-sm" id="btnBrowseSource">폴더 선택</button>
+          </div>
+        </div>
+        <div class="field">
+          <label for="targetDir">저장할 대상 폴더 <span class="hint">(비우면 원본 폴더 안)</span></label>
+          <div class="input-row">
+            <input type="text" id="targetDir" placeholder="예: D:\작업파일_정리완료" />
+            <button class="btn btn-secondary btn-sm" id="btnBrowseTarget">폴더 선택</button>
+          </div>
+        </div>
+        <div class="grid-2">
+          <div class="field">
+            <label for="mode">작업 방식</label>
+            <select id="mode">
+              <option value="move">이동 (원본 정리)</option>
+              <option value="copy">복사 (원본 유지)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="conflictPolicy">이름 충돌 시</label>
+            <select id="conflictPolicy">
+              <option value="rename">번호 붙여 저장</option>
+              <option value="skip">건너뛰기</option>
+              <option value="overwrite">덮어쓰기</option>
+            </select>
+          </div>
+        </div>
+        <div class="check-row">
+          <label><input type="checkbox" id="includeSubdirs" /> 하위 폴더 포함</label>
+          <label><input type="checkbox" id="cleanEmptyDir" checked /> 빈 폴더 정리</label>
+          <label><input type="checkbox" id="ignoreHidden" /> 숨김 폴더 제외</label>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>2. 폴더 분류 구조 조합</h2>
+        <p class="section-desc">체크한 조건만 활성화되며, 화살표로 폴더 깊이를 바꿀 수 있습니다.</p>
+        <ul id="ruleOrderList" class="rule-list"></ul>
+        <div class="preview-path-box">
+          <span class="preview-label">생성 경로 예시</span>
+          <code id="pathPreview">-</code>
+        </div>
+        <div class="grid-2 mt-10">
+          <div class="field">
+            <label for="dateSource">날짜 기준</label>
+            <select id="dateSource">
+              <option value="filename_or_mod">파일명 날짜 우선 + 수정일</option>
+              <option value="modified">파일 수정일 기준</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="dateFormat">날짜 폴더 형식</label>
+            <select id="dateFormat">
+              <option value="YYYY-MM">YYYY-MM (2026-12)</option>
+              <option value="YYYY/MM">YYYY / MM (2026/12)</option>
+              <option value="YYYY">YYYY (2026)</option>
+              <option value="YYYY-MM-DD">YYYY-MM-DD</option>
+            </select>
+          </div>
+        </div>
+        <div class="field">
+          <label for="unknownVendor">미분류 업체 폴더명</label>
+          <input type="text" id="unknownVendor" placeholder="미분류_업체" />
+        </div>
+        <div class="field">
+          <label for="excludeDirs">제외할 폴더명 <span class="hint">(쉼표 구분)</span></label>
+          <input type="text" id="excludeDirs" placeholder="_정리보관함, .git, 백업" />
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-head-row">
+          <h2>3. 업체 키워드 규칙</h2>
+          <button id="btnAddVendor" class="btn btn-secondary btn-sm">+ 업체 추가</button>
+        </div>
+        <label class="inline-check"><input type="checkbox" id="vendorFromPath" /> 상위 폴더 경로에서도 업체명 탐지</label>
+        <div id="vendorList" class="vendor-list"></div>
+      </section>
+
+      <section class="card">
+        <h2>4. 중복 파일 정리 (SHA-256 내용 비교)</h2>
+        <label class="inline-check strong"><input type="checkbox" id="detectDupes" /> 중복 파일 탐지 사용</label>
+        <div class="grid-2 mt-8" id="dupeOptions">
+          <div class="field">
+            <label for="dupeKeep">유지할 파일 기준</label>
+            <select id="dupeKeep">
+              <option value="newest">최신 수정 파일 유지</option>
+              <option value="oldest">가장 오래된 원본 유지</option>
+              <option value="shortest_path">경로가 짧은 파일 유지</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="dupeAction">중복 파일 처리</label>
+            <select id="dupeAction">
+              <option value="quarantine">안전 보관 (_정리보관함)</option>
+              <option value="delete">영구 삭제</option>
+            </select>
+          </div>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>5. 더미 · 임시 파일 정리</h2>
+        <label class="inline-check strong"><input type="checkbox" id="detectDummy" /> 더미 파일 탐지 사용</label>
+        <div id="dummyOptions" class="mt-8">
+          <div class="check-col">
+            <label><input type="checkbox" id="dummyZeroByte" /> 0 Byte 빈 파일</label>
+            <label><input type="checkbox" id="dummyTempLock" /> 임시/잠금 파일 (<code>~$*</code>, <code>.tmp</code>, <code>.lck</code>, <code>.dmp</code>)</label>
+            <label><input type="checkbox" id="dummyCadBackup" /> CAD 백업/로그 (<code>.bak</code>, <code>.old</code>, <code>.dwl</code>, <code>.ac$</code>, <code>trail.txt.*</code>)</label>
+            <label><input type="checkbox" id="dummyCaeInterim" /> CAE 중간/로그 (<code>.err</code>, <code>.log</code>, <code>.out</code>, <code>.sta</code>, <code>.msg</code>, <code>.f04/.f06</code>)</label>
+            <label><input type="checkbox" id="dummyOsJunk" /> OS 캐시 파일 (<code>Thumbs.db</code>, <code>desktop.ini</code>, <code>.DS_Store</code>)</label>
+          </div>
+          <div class="field mt-10">
+            <label for="dummyCustomGlob">추가 더미 패턴 <span class="hint">(쉼표 구분, 예: *_temp.*, *.copy)</span></label>
+            <input type="text" id="dummyCustomGlob" placeholder="*_test.*, *.old_bak" />
+          </div>
+          <div class="field">
+            <label for="dummyAction">더미 파일 처리</label>
+            <select id="dummyAction">
+              <option value="quarantine">안전 보관 (_정리보관함)</option>
+              <option value="delete">영구 삭제</option>
+            </select>
+          </div>
+        </div>
+      </section>
+    </aside>
+
+    <!-- Right Workspace Panel -->
+    <section class="workspace">
+      <div class="action-bar card">
+        <div class="action-info">
+          <span id="statusText">원본 폴더를 선택하고 <strong>미리보기 스캔</strong>을 눌러주세요.</span>
+        </div>
+        <div class="action-buttons">
+          <button id="btnScan" class="btn btn-primary">
+            <span class="btn-label">미리보기 스캔</span>
+          </button>
+          <button id="btnExecute" class="btn btn-success" disabled>
+            선택 항목 정리 실행
+          </button>
+        </div>
+      </div>
+
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <span class="kpi-label">전체 스캔 파일</span>
+          <strong class="kpi-value" id="kpiTotal">0</strong>
+          <span class="kpi-sub" id="kpiTotalSize">0 B</span>
+        </div>
+        <div class="kpi-card kpi-move">
+          <span class="kpi-label">분류 이동 대상</span>
+          <strong class="kpi-value" id="kpiMove">0</strong>
+          <span class="kpi-sub" id="kpiMoveSize">0 B</span>
+        </div>
+        <div class="kpi-card kpi-dupe">
+          <span class="kpi-label">중복 파일</span>
+          <strong class="kpi-value" id="kpiDupe">0</strong>
+          <span class="kpi-sub" id="kpiDupeSize">0 B</span>
+        </div>
+        <div class="kpi-card kpi-dummy">
+          <span class="kpi-label">더미 · 임시 파일</span>
+          <strong class="kpi-value" id="kpiDummy">0</strong>
+          <span class="kpi-sub" id="kpiDummySize">0 B</span>
+        </div>
+        <div class="kpi-card kpi-reclaim">
+          <span class="kpi-label">확보 가능 용량</span>
+          <strong class="kpi-value" id="kpiReclaim">0 B</strong>
+          <span class="kpi-sub" id="kpiDuration">대기 중</span>
+        </div>
+      </div>
+
+      <div class="card table-card">
+        <div class="tabs-bar">
+          <div class="tabs" role="tablist">
+            <button class="tab active" data-tab="all">전체 <span class="badge" id="tabCountAll">0</span></button>
+            <button class="tab" data-tab="move">이동/복사 <span class="badge" id="tabCountMove">0</span></button>
+            <button class="tab" data-tab="duplicate">중복 파일 <span class="badge" id="tabCountDupe">0</span></button>
+            <button class="tab" data-tab="dummy">더미 파일 <span class="badge" id="tabCountDummy">0</span></button>
+            <button class="tab" data-tab="history">실행 기록 / 복원</button>
+          </div>
+          <div class="table-tools" id="tableTools">
+            <input type="search" id="searchInput" placeholder="파일명, 업체, 확장자 검색..." />
+            <button id="btnSelectAll" class="btn btn-secondary btn-sm">표시 항목 선택</button>
+            <button id="btnDeselectAll" class="btn btn-secondary btn-sm">선택 해제</button>
+          </div>
+        </div>
+
+        <div id="previewView" class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th class="col-check">선택</th>
+                <th class="col-status">구분</th>
+                <th class="col-file">파일명</th>
+                <th class="col-meta">분야 / 업체</th>
+                <th class="col-path">이동 예정 경로 / 사유</th>
+                <th class="col-size">크기</th>
+              </tr>
+            </thead>
+            <tbody id="resultTbody">
+              <tr class="empty-row">
+                <td colspan="6">스캔 결과가 여기에 표시됩니다. 실제 파일은 실행 버튼을 누르기 전까지 변경되지 않습니다.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div id="historyView" class="history-wrap hidden">
+          <div id="historyList" class="history-list"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Confirm Modal -->
+  <div id="confirmModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal">
+      <h3 id="modalTitle">정리 실행 확인</h3>
+      <div id="modalBody" class="modal-body"></div>
+      <div class="modal-actions">
+        <button id="btnModalCancel" class="btn btn-secondary">취소</button>
+        <button id="btnModalConfirm" class="btn btn-primary">확인 및 실행</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="toast hidden"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
